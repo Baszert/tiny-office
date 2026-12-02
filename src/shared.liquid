@@ -1892,7 +1892,12 @@ data-ts="{{ trmnl.system.timestamp_utc }}" data-off="{{ trmnl.user.utc_offset | 
   ROOM.warroom = function (b, x, w, top, fy, f, here, M, R) {
     var s = nf_s(M), on = M.office, alert = LIVE ? (s % 47) < 4 : (Math.floor(M.t * 12) % 9 === 0);
     // the wall map
-    var mw = Math.min(150, w - 90), mx = x + Math.floor((w - mw) / 2), my = top + 2, mh = 19, rs = rng('map' + f);
+    // the button sits on the right with its DO NOT PRESS sign; the map makes room for the sign, and where it
+    // cannot (narrow screens), the sign stays out
+    var bx = x + w - 30, ns = 'DO NOT PRESS', nw = textW(ns) + 8, nx2 = Math.min(bx + 7 - (nw >> 1), x + w - 4 - nw), sign = true;
+    var mw = Math.min(150, w - 90);
+    if (mw > 40 && x + ((w + mw) >> 1) + 4 >= nx2) { var fits = 2 * (nx2 - x - 5) - w; if (fits >= 70) mw = fits; else sign = false; }
+    var mx = x + Math.floor((w - mw) / 2), my = top + 2, mh = 19, rs = rng('map' + f);
     if (mw > 40) {
       b.rect(mx, my, mw, mh, T.LIGHT); b.box(mx - 1, my - 1, mw + 2, mh + 2, T.K); b.box(mx - 2, my - 2, mw + 4, mh + 4, T.LIGHT);
       for (var c = 0; c < 6; c++) { var cx = mx + 6 + Math.floor(rs() * (mw - 12)), cy = my + 5 + Math.floor(rs() * (mh - 10)), cr = 3 + Math.floor(rs() * 4); for (var j = -cr; j <= cr; j++) for (var i = -cr - 3; i <= cr + 3; i++) if (i * i / 2 + j * j * 2 <= cr * cr && mx + 1 < cx + i && cx + i < mx + mw - 1 && my < cy + j && cy + j < my + mh - 1) b.px(cx + i, cy + j, T.W); }
@@ -1914,12 +1919,12 @@ data-ts="{{ trmnl.system.timestamp_utc }}" data-off="{{ trmnl.user.utc_offset | 
     var lx0 = x + 14; b.rect(lx0, top, 7, 2, T.K); disc(b, lx0 + 3, top + 4, 3, alert ? T.W : T.DARK, T.K);
     if (alert) { b.locking = true; var rot = LIVE ? Math.floor(s * 6) % 4 : 0; var rays = [[-8, 2], [8, 2], [-6, 7], [6, 7]]; rays.forEach(function (ry, k) { if ((k + rot) % 2 === 0) b.line(lx0 + 3, top + 4, lx0 + 3 + ry[0], top + 4 + ry[1], T.W); }); b.locking = false; }
     // the big red button nobody may press
-    var bx = x + w - 30;
     b.rect(bx, fy - 14, 14, 12, T.LIGHT); b.box(bx, fy - 14, 14, 12, T.K); b.hline(bx + 2, fy - 11, 10, T.MID);
     b.spr(['...oooo...', '..oDDWDo..', '.oDDDDDDo.', 'oooooooooo'], bx + 2, fy - 18, { o: T.K, D: T.DARK, W: T.W });
-    var ns = 'DO NOT PRESS', nw = textW(ns) + 8, nx2 = Math.min(bx + 7 - (nw >> 1), x + w - 4 - nw);
-    b.rect(nx2, top + 6, nw, 9, T.W); b.box(nx2, top + 6, nw, 9, T.K); text(b, ns, nx2 + 4, top + 8, T.K);
-    for (var ar2 = 0; ar2 < 3; ar2++) b.px(bx + 7, top + 17 + ar2 * 3, T.K); b.spr(['o.o', '.o.'], bx + 6, top + 26, { o: T.K });
+    if (sign) {
+      b.rect(nx2, top + 6, nw, 9, T.W); b.box(nx2, top + 6, nw, 9, T.K); text(b, ns, nx2 + 4, top + 8, T.K);
+      for (var ar2 = 0; ar2 < 3; ar2++) b.px(bx + 7, top + 17 + ar2 * 3, T.K); b.spr(['o.o', '.o.'], bx + 6, top + 26, { o: T.K });
+    }
     // the planning table and its generals
     var tbx = x + Math.floor(w * 0.3), tw = Math.min(70, w - 110);
     if (on) {
@@ -2797,7 +2802,8 @@ data-ts="{{ trmnl.system.timestamp_utc }}" data-off="{{ trmnl.user.utc_offset | 
     if (M.egg && M.egg.kind === 'stuck') M.liftAt = -1;
     if (SECRET >= 0) { M.liftAt = SECRET; M.liftOpen = true; M.lift = []; }
     // The news bar takes the bottom rows when it is on and there is room for it.
-    var msg = o.news !== false && w >= 150 && h >= 90 ? news(M, R, t, w - textW('NEWS') - 15) : null, hs = msg ? h - BAR : h;
+    // With a news room given (a zoomed-in screen), the bar is drawn apart, at a finer scale, by whoever renders.
+    var msg = o.news !== false && (o.room || (w >= 150 && h >= 90)) ? news(M, R, t, o.room || w - textW('NEWS') - 15) : null, hs = msg && !o.room ? h - BAR : h;
     // Camera: every twenty minutes it looks at another storey, busy ones more often.
     var cr = rng(R.day + 'cam' + o.view + Math.floor(t * 3)), weights = [], sum = 0;
     for (var f = 0; f <= TOP; f++) { var wgt = (M.office ? 1 : 0.2) + (M.on[f] ? M.on[f].length : 0) + (f === CAFE && M.office ? 4 : 0) + (AUTO && f === CAFE && M.pizza ? 60 : 0) + (M.bday && M.bday.on && M.bday.floor === f ? 12 : 0) + (f === TOP && isNewYear(t) ? 40 : 0) + (M.washer && M.washer.floor === f ? 6 : 0) + (f === 0 ? 2 : 0) + (TOWER[f] === 'game' && M.office ? 4 : 0) + (f === CAFE && CAL.wd === 5 && t >= 16.5 && t < 19 ? 10 : 0) + (f === MEET && M.meetOn ? 4 : 0) + (M.cleaner && M.cleaner.floor === f ? 6 : 0) + (M.guard && M.guard.floor === f ? 5 : 0) + (f === WC && M.wc && M.wc.n >= 3 ? 3 : 0) + ((f === GAME || f === CAFE) && M.slide ? 2 : 0) + ((f === MUS || f === AQ) && M.open ? 3 : 0) + (f === LAB && M.office ? 2 : 0) + (f === AQ && M.diver ? 5 : 0) + (f === JUN && M.t >= 7 && M.t < 20 ? 2 : 0) + (f === POD && M.onAir ? 3 : 0) + (f === NAP && CAL.wd === 1 && t < 12 ? 3 : 0) + (f === BOWL && M.bowl ? (M.strike ? 5 : 2) : 0) + (f === MIS ? 3 : 0) + (f === SPACE && M.office ? 3 : 0) + (f === LIB ? 1 : 0) + (f === ESC && CAL.wd >= 1 && CAL.wd <= 5 ? 3 : 0); weights.push(wgt); sum += wgt; }
@@ -2824,7 +2830,7 @@ data-ts="{{ trmnl.system.timestamp_utc }}" data-off="{{ trmnl.user.utc_offset | 
     }
     if (LIVE && SAYS.length) talkOutside(b, w);
     if (LIVE && PLANES.length) planes(b, focus);
-    if (msg) ticker(b, w, h, msg);
+    if (msg && !o.room) ticker(b, w, h, msg);
     if (LIVE) LAST = { b: b, M: M, t: t, day: R.day };
     return { b: b, M: M, focus: focus, pick: pick, msg: msg, top: TOP, cal: CAL, sub: base - bi, hs: hs };
   }
@@ -2892,31 +2898,41 @@ data-ts="{{ trmnl.system.timestamp_utc }}" data-off="{{ trmnl.user.utc_offset | 
     // whole panel pixels, within a size range that looks alike on every panel.
     var want = parseInt(el.dataset.floors, 10), view = el.dataset.view;
     var minS = Math.max(1, Math.floor(2 * panel)), maxS = Math.max(1, Math.floor(9 * panel));
-    var scale = want ? Math.max(minS, Math.min(maxS, Math.floor(ph / (want * FLOOR_H)))) : Math.max(2, Math.floor(2.8 * panel));
-    var w = Math.floor(pw / scale), h = Math.floor(ph / scale);
+    var auto = Math.max(2, Math.floor(2.8 * panel)), scale = want ? Math.max(minS, Math.min(maxS, Math.floor(ph / (want * FLOOR_H)))) : auto;
+    // Zoomed in so far that a news line would not fit: the news gets its own bar at the usual scale, under the art.
+    var nw = Math.floor(pw / auto), bar = el.dataset.news !== 'false' && scale > auto && (pw / scale < 150 || ph / scale < 90) && nw >= 150 ? BAR * auto : 0;
+    if (bar) scale = Math.max(minS, Math.min(scale, Math.floor((ph - bar) / (want * FLOOR_H))));
+    var w = Math.floor(pw / scale), h = Math.floor((ph - bar) / scale);
     var ts = parseInt(el.dataset.ts, 10) || Math.floor(Date.now() / 1000), off = parseInt(el.dataset.off, 10) || 0, d0 = new Date((ts + off) * 1000);
-    var S = scene({ w: w, h: h, d: d0, t: el.dataset.t ? parseFloat(el.dataset.t) : d0.getUTCHours() + d0.getUTCMinutes() / 60, name: el.dataset.name, deco: el.dataset.deco !== 'false', news: el.dataset.news !== 'false', egg: el.dataset.egg, view: view, depth: depth, live: true, auto: true, focus: el.dataset.focus ? parseInt(el.dataset.focus, 10) : null });
-    var b = S.b, M = S.M, focus = S.focus, msg = S.msg;
+    var S = scene({ w: w, h: h, d: d0, t: el.dataset.t ? parseFloat(el.dataset.t) : d0.getUTCHours() + d0.getUTCMinutes() / 60, name: el.dataset.name, deco: el.dataset.deco !== 'false', news: el.dataset.news !== 'false', egg: el.dataset.egg, view: view, depth: depth, live: true, auto: true, focus: el.dataset.focus ? parseInt(el.dataset.focus, 10) : null, room: bar ? nw - textW('NEWS') - 15 : 0 });
+    var b = S.b, M = S.M, focus = S.focus, msg = S.msg, nb = null;
+    if (bar && msg) { nb = new Bmp(nw, BAR); ticker(nb, nw, BAR, msg); }
     // paint
     var c = document.createElement('canvas');
     c.width = dw; c.height = dh; c.style.width = (dw / ratio) + 'px'; c.style.height = (dh / ratio) + 'px';
     var ctx = c.getContext('2d'), img = ctx.createImageData(dw, dh), data = img.data;
     data.fill(255);
-    var ink = function (i, j) { var tn = b.p[j * w + i]; return depth === 1 ? ink1(tn, i, j) : depth === 2 ? G2[tn] : G4[tn]; };
-    var ds = scale * ratio / panel; // render pixels per art pixel
-    if (Math.abs(ds - Math.round(ds)) < 0.01) {
-      // On the device: every art pixel is an exact block of panel pixels.
-      ds = Math.round(ds);
-      var ox = Math.floor((dw - w * ds) / 2), oy = Math.floor((dh - h * ds) / 2);
-      for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
-        var v = ink(i, j);
-        for (var sy = 0; sy < ds; sy++) { var row = ((oy + j * ds + sy) * dw + ox + i * ds) * 4; for (var sx = 0; sx < ds; sx++) { var q = row + sx * 4; data[q] = data[q + 1] = data[q + 2] = v; } }
+    // Paint a bitmap into the rows y0..y0+rows of the canvas, s panel pixels per art pixel.
+    function paint(bm, s, y0, rows) {
+      var bw = bm.w, bh = bm.h, ds = s * ratio / panel; // render pixels per art pixel
+      var ink = function (i, j) { var tn = bm.p[j * bw + i]; return depth === 1 ? ink1(tn, i, j) : depth === 2 ? G2[tn] : G4[tn]; };
+      if (Math.abs(ds - Math.round(ds)) < 0.01) {
+        // On the device: every art pixel is an exact block of panel pixels.
+        ds = Math.round(ds);
+        var ox = Math.floor((dw - bw * ds) / 2), oy = y0 + Math.floor((rows - bh * ds) / 2);
+        for (var j = 0; j < bh; j++) for (var i = 0; i < bw; i++) {
+          var v = ink(i, j);
+          for (var sy = 0; sy < ds; sy++) { var row = ((oy + j * ds + sy) * dw + ox + i * ds) * 4; for (var sx = 0; sx < ds; sx++) { var q = row + sx * 4; data[q] = data[q + 1] = data[q + 2] = v; } }
+        }
+      } else {
+        // In a preview at another density: nearest-neighbour stretch of the same picture.
+        var o2x = (dw - bw * ds) / 2, o2y = y0 + (rows - bh * ds) / 2;
+        for (var y2 = y0; y2 < y0 + rows; y2++) { var aj = Math.floor((y2 - o2y) / ds); if (aj < 0 || aj >= bh) continue; for (var x2 = 0; x2 < dw; x2++) { var ai = Math.floor((x2 - o2x) / ds); if (ai < 0 || ai >= bw) continue; var v2 = ink(ai, aj), q2 = (y2 * dw + x2) * 4; data[q2] = data[q2 + 1] = data[q2 + 2] = v2; } }
       }
-    } else {
-      // In a preview at another density: nearest-neighbour stretch of the same picture.
-      var o2x = (dw - w * ds) / 2, o2y = (dh - h * ds) / 2;
-      for (var y2 = 0; y2 < dh; y2++) { var aj = Math.floor((y2 - o2y) / ds); if (aj < 0 || aj >= h) continue; for (var x2 = 0; x2 < dw; x2++) { var ai = Math.floor((x2 - o2x) / ds); if (ai < 0 || ai >= w) continue; var v2 = ink(ai, aj), q2 = (y2 * dw + x2) * 4; data[q2] = data[q2 + 1] = data[q2 + 2] = v2; } }
     }
+    var barD = nb ? Math.round(BAR * auto * ratio / panel) : 0;
+    if (nb) { for (var by = dh - barD; by < dh; by++) for (var bx = 0; bx < dw; bx++) { var bq = (by * dw + bx) * 4; data[bq] = data[bq + 1] = data[bq + 2] = 0; } paint(nb, auto, dh - barD, barD); }
+    paint(b, scale, 0, dh - barD);
     ctx.putImageData(img, 0, 0);
     el.appendChild(c);
     el.setAttribute("data-info", JSON.stringify({ origin: [rr.left * dpr, rr.top * dpr], depth: depth, ratio: ratio, panel: panel, scale: scale, art: [w, h], device: [dw, dh], focus: focus, egg: M.egg ? M.egg.kind : null, cal: CAL, t: M.t, news: msg }));
